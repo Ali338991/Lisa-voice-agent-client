@@ -3,128 +3,103 @@
 import { motion } from 'framer-motion';
 import { MessageSquare, Mic, MicOff, PhoneOff } from 'lucide-react';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 interface CallControlsProps {
   isMuted: boolean;
   onToggleMute: () => void;
   onEndCall: () => void;
   onToggleTranscript: () => void;
   isTranscriptVisible: boolean;
+  hasUnreadMessages?: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Sub-component
-// ---------------------------------------------------------------------------
-
-interface ControlButtonProps {
-  onClick: () => void;
-  label: string;
-  size?: 'normal' | 'large';
-  className?: string;
-  children: React.ReactNode;
-}
-
-function ControlButton({
-  onClick,
-  label,
-  size = 'normal',
-  className = '',
-  children,
-}: ControlButtonProps) {
-  const dimension = size === 'large' ? 'w-16 h-16' : 'w-12 h-12';
-
-  return (
-    <motion.button
-      onClick={onClick}
-      aria-label={label}
-      whileHover={{ scale: 1.1 }}
-      whileTap={{ scale: 0.9 }}
-      transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-      className={`
-        ${dimension}
-        flex cursor-pointer select-none items-center justify-center
-        rounded-full shadow-lg ring-1 ring-white/10
-        focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50
-        ${className}
-      `}
-    >
-      {children}
-    </motion.button>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
-
-/**
- * CallControls
- *
- * A fixed, centered pill at the bottom of the screen with mute, end-call,
- * and transcript-toggle buttons. Rendered at z-60 so it floats above
- * TranscriptPanel (z-50) when the transcript is open.
- */
 export default function CallControls({
   isMuted,
   onToggleMute,
   onEndCall,
   onToggleTranscript,
   isTranscriptVisible,
+  hasUnreadMessages = false,
 }: CallControlsProps) {
   return (
-    <div className="pointer-events-none fixed bottom-6 left-0 right-0 z-60 flex justify-center">
-      <motion.div
-        initial={{ y: 20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: 20, opacity: 0 }}
-        transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-        className="
-          pointer-events-auto
-          flex items-center gap-4
-          rounded-full border border-white/10
-          bg-black/60 px-6 py-3
-          shadow-2xl backdrop-blur-xl
-        "
-      >
-        {/* Mute / Unmute */}
-        <ControlButton
-          onClick={onToggleMute}
-          label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
-          className={
-            isMuted
-              ? 'bg-red-500 text-white hover:bg-red-400'
-              : 'bg-white text-gray-900 hover:bg-gray-100'
-          }
-        >
-          {isMuted ? <MicOff size={20} /> : <Mic size={20} />}
-        </ControlButton>
+    <motion.div
+      initial={{ y: 24, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      exit={{ y: 24, opacity: 0 }}
+      transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+      className="fixed bottom-6 left-0 right-0 z-50 flex justify-center px-4"
+    >
+      <div className="flex items-end gap-6 rounded-2xl border border-white/10 bg-white/5 px-8 py-5 shadow-xl backdrop-blur-xl">
+        {/* Mute */}
+        <div className="flex flex-col items-center gap-2">
+          <motion.button
+            onClick={onToggleMute}
+            aria-label={isMuted ? 'Unmute' : 'Mute'}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            className={`
+              flex h-14 w-14 items-center justify-center rounded-full
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50
+              ${isMuted ? 'bg-red-500/20 text-red-400' : 'bg-white/10 text-white'}
+            `}
+          >
+            {isMuted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
+          </motion.button>
+          <span className={`text-[11px] font-medium ${isMuted ? 'text-red-400' : 'text-slate-500'}`}>
+            Mute
+          </span>
+        </div>
 
         {/* End Call */}
-        <ControlButton
-          onClick={onEndCall}
-          label="End call"
-          size="large"
-          className="bg-red-600 text-white hover:bg-red-500"
-        >
-          <PhoneOff size={22} />
-        </ControlButton>
+        <div className="flex flex-col items-center gap-2">
+          <motion.button
+            onClick={onEndCall}
+            aria-label="End call"
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            animate={{
+              boxShadow: [
+                '0 0 24px -4px rgba(239, 68, 68, 0.4)',
+                '0 0 32px -2px rgba(239, 68, 68, 0.5)',
+                '0 0 24px -4px rgba(239, 68, 68, 0.4)',
+              ],
+            }}
+            transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+            className="
+              flex h-16 w-16 items-center justify-center rounded-full bg-red-500 text-white
+              shadow-lg shadow-red-500/25
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400
+              hover:bg-red-600
+            "
+          >
+            <PhoneOff className="h-7 w-7" />
+          </motion.button>
+          <span className="text-[11px] font-medium text-slate-500">End</span>
+        </div>
 
-        {/* Transcript Toggle */}
-        <ControlButton
-          onClick={onToggleTranscript}
-          label={isTranscriptVisible ? 'Hide transcript' : 'Show transcript'}
-          className={
-            isTranscriptVisible
-              ? 'bg-blue-500 text-white hover:bg-blue-400'
-              : 'bg-white text-gray-900 hover:bg-gray-100'
-          }
-        >
-          <MessageSquare size={20} />
-        </ControlButton>
-      </motion.div>
-    </div>
+        {/* Chat / Transcript */}
+        <div className="flex flex-col items-center gap-2">
+          <motion.button
+            onClick={onToggleTranscript}
+            aria-label={isTranscriptVisible ? 'Hide transcript' : 'Show transcript'}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            className={`
+              relative flex h-14 w-14 items-center justify-center rounded-full
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50
+              ${isTranscriptVisible ? 'bg-violet-500/20 text-violet-400' : 'bg-white/10 text-white'}
+            `}
+          >
+            <MessageSquare className="h-6 w-6" />
+            {hasUnreadMessages && !isTranscriptVisible && (
+              <span
+                className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400"
+                aria-hidden
+              />
+            )}
+          </motion.button>
+          <span className="text-[11px] font-medium text-slate-500">Chat</span>
+        </div>
+      </div>
+    </motion.div>
   );
 }

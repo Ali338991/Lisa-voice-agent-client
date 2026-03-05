@@ -2,89 +2,51 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Loader2, Mic, Phone } from 'lucide-react';
+import { Ear, Loader2, Phone, Radio } from 'lucide-react';
 
-import AudioVisualizer from '@/components/AudioVisualizer';
+import AiOrb from '@/components/AiOrb';
 import CallControls from '@/components/CallControls';
+import Particles from '@/components/Particles';
 import TranscriptPanel from '@/components/TranscriptPanel';
-import { useVoiceAgent } from '@/hooks/useVoiceAgent';
+import {
+  AGENT_NAME,
+  CALENDLY_URL,
+  COMPANY_NAME,
+  FOOTER_LINE,
+  IDLE_SUBTITLE,
+  LOCATION,
+  TAGLINE,
+  WEBSITE_URL,
+} from '@/config/agent';
+import { useVoiceAgent, type AgentStatus } from '@/hooks/useVoiceAgent';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Format seconds as MM:SS */
 function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 }
 
-/** Map the hook's machine-readable status to a user-facing label. */
-const STATUS_LABEL = {
-  listening: 'Listening...',
-  speaking: 'Speaking...',
-  thinking: 'Thinking...',
-  idle: '',
-} as const;
-
-// ---------------------------------------------------------------------------
-// Background sub-components (visual only — no logic)
-// ---------------------------------------------------------------------------
-
-const PARTICLE_COUNT = 24;
-
-function FloatingParticles({ speed = 1 }: { speed?: number }) {
-  // Stable seed so particles don't re-randomise on every render.
-  const particles = Array.from({ length: PARTICLE_COUNT }, (_, i) => ({
-    id: i,
-    x: ((i * 37 + 11) % 97),
-    y: ((i * 53 + 7) % 89),
-    size: 2 + (i % 3),
-    delay: (i % 5) * 0.4,
-    duration: 4 + (i % 4),
-  }));
-
-  return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      {particles.map((p) => (
-        <motion.div
-          key={p.id}
-          className="absolute rounded-full bg-agent-blue/20"
-          style={{ left: `${p.x}%`, top: `${p.y}%`, width: p.size, height: p.size }}
-          animate={{ y: [0, -20, 0], opacity: [0.2, 0.5, 0.2] }}
-          transition={{ duration: p.duration / speed, repeat: Infinity, delay: p.delay }}
-        />
-      ))}
-    </div>
-  );
-}
-
-function RippleRings() {
-  return (
-    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-      {[0, 1, 2].map((i) => (
-        <motion.div
-          key={i}
-          className="absolute h-64 w-64 rounded-full border-2 border-agent-blue/40"
-          initial={{ scale: 0.5, opacity: 0.6 }}
-          animate={{ scale: 2.5, opacity: 0 }}
-          transition={{ duration: 2, repeat: Infinity, delay: i * 0.4 }}
-        />
-      ))}
-    </div>
-  );
-}
+const STATUS_CONFIG: Record<
+  AgentStatus,
+  { label: string; icon: React.ComponentType<{ className?: string }> }
+> = {
+  listening: { label: 'Listening...', icon: Ear },
+  speaking: { label: 'Speaking...', icon: Radio },
+  thinking: { label: 'Thinking...', icon: Loader2 },
+  idle: { label: '', icon: Loader2 },
+};
 
 // ---------------------------------------------------------------------------
 // Main component
 // ---------------------------------------------------------------------------
 
 export default function CallScreen() {
-  // ── UI-only state ─────────────────────────────────────────────────────────
   const [showTranscript, setShowTranscript] = useState(true);
 
-  // ── LiveKit connection (all data + methods) ───────────────────────────────
   const {
     connectionState,
     isMuted,
@@ -98,175 +60,261 @@ export default function CallScreen() {
     toggleMute,
   } = useVoiceAgent();
 
-  // ── Derived values ────────────────────────────────────────────────────────
-  const isConnected = connectionState === 'connected';
-  const isConnecting = connectionState === 'connecting' || connectionState === 'disconnecting';
   const isIdle = connectionState === 'idle';
+  const isConnecting =
+    connectionState === 'connecting' || connectionState === 'disconnecting';
+  const isConnected = connectionState === 'connected';
 
-  const bgClass = isConnected
-    ? 'from-gray-900 via-gray-950 to-blue-950'
-    : 'from-gray-950 via-gray-950 to-blue-950/80';
+  const orbState: 'idle' | 'connecting' | 'connected' = isIdle
+    ? 'idle'
+    : isConnecting
+      ? 'connecting'
+      : 'connected';
 
-  // ── Render ────────────────────────────────────────────────────────────────
+  const statusConfig = STATUS_CONFIG[agentStatus];
+  const hasUnreadMessages = transcript.length > 0 && !showTranscript;
 
   return (
-    <div className={`relative min-h-screen bg-linear-to-br ${bgClass}`}>
-      <FloatingParticles speed={isConnecting ? 2 : 1} />
+    <div className="relative flex h-screen flex-col overflow-hidden bg-gradient-to-br from-gray-950 via-slate-950 to-gray-950">
+      {/* Subtle animated grain (CSS noise overlay) */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.03]"
+        style={{
+          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
+        }}
+      />
 
-      <AnimatePresence mode="wait">
+      <Particles speed={isConnecting ? 1.4 : 1} />
 
-        {/* ── STATE 1: IDLE ─────────────────────────────────────────────── */}
-        {isIdle && (
-          <motion.div
-            key="idle"
-            className="relative flex min-h-screen flex-col items-center justify-center px-4 py-12"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            {/* Mic icon with pulse ring */}
+      {/* Top bar — company name centered, status on right */}
+      <header className="relative z-10 flex shrink-0 items-center justify-between px-4 py-4 md:px-8">
+        <div className="w-8" aria-hidden />
+        <div className="flex flex-col items-center gap-0.5">
+          <h1 className="font-serif text-xl tracking-wide text-white/95 md:text-2xl">
+            {COMPANY_NAME}
+          </h1>
+          <span className="text-[10px] uppercase tracking-widest text-slate-500 md:text-xs">
+            AI & Software Engineering
+          </span>
+        </div>
+        <div className="flex items-center justify-end gap-2">
+          {isConnected ? (
             <motion.div
-              className="mb-8 flex items-center justify-center"
-              animate={{ scale: [1, 1.02, 1] }}
-              transition={{ duration: 2, repeat: Infinity }}
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-400"
             >
-              <div className="relative">
-                <motion.div
-                  className="absolute inset-0 rounded-full bg-agent-blue/30"
-                  animate={{ scale: [1, 1.5, 1.5], opacity: [0.6, 0, 0] }}
-                  transition={{ duration: 2, repeat: Infinity }}
-                />
-                <div className="relative flex h-28 w-28 items-center justify-center rounded-full border border-white/10 bg-gray-800/80 shadow-2xl sm:h-32 sm:w-32">
-                  <Mic className="h-12 w-12 text-agent-blue sm:h-14 sm:w-14" />
-                </div>
-              </div>
+              Live
             </motion.div>
+          ) : (
+            <span className="text-xs text-slate-500">Voice agent</span>
+          )}
+        </div>
+      </header>
 
-            <motion.h1
-              className="mb-2 text-2xl font-semibold text-white sm:text-3xl"
-              initial={{ y: 10, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.1 }}
-            >
-              AI Support Agent
-            </motion.h1>
-
-            <motion.p
-              className="mb-10 text-sm text-gray-400 sm:text-base"
-              initial={{ y: 10, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.2 }}
-            >
-              Click to start a conversation
-            </motion.p>
-
-            {/* Error message */}
-            <AnimatePresence>
-              {error && (
-                <motion.div
-                  initial={{ opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className="mb-6 max-w-sm rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center text-sm text-red-400"
-                >
-                  {error}
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* Start Call button */}
-            <motion.button
-              onClick={connect}
-              className="flex items-center gap-2 rounded-full bg-gradient-to-r from-agent-blue to-agent-purple px-8 py-4 font-medium text-white shadow-lg shadow-agent-blue/25 transition-shadow hover:shadow-agent-purple/30"
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-            >
-              <Phone className="h-5 w-5" />
-              Start Call
-            </motion.button>
-          </motion.div>
-        )}
-
-        {/* ── STATE 2: CONNECTING / DISCONNECTING ───────────────────────── */}
-        {isConnecting && (
-          <motion.div
-            key="connecting"
-            className="relative flex min-h-screen flex-col items-center justify-center px-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <RippleRings />
-
+      {/* Main content — centered, no scroll */}
+      <main className="relative flex flex-1 flex-col items-center justify-center px-4">
+        <AnimatePresence mode="wait">
+          {/* ── STATE 1: IDLE ─────────────────────────────────────────────── */}
+          {isIdle && (
             <motion.div
-              className="relative z-10 flex h-28 w-28 items-center justify-center rounded-full border border-white/10 bg-gray-800/80 sm:h-32 sm:w-32"
-              animate={{ rotate: 360 }}
-              transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
-            >
-              <Loader2 className="h-12 w-12 text-agent-blue sm:h-14 sm:w-14" />
-            </motion.div>
-
-            <motion.p
-              className="mt-8 text-lg text-gray-300"
+              key="idle"
+              className="flex flex-col items-center"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ delay: 0.2 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3 }}
             >
-              {connectionState === 'disconnecting' ? 'Ending call...' : 'Connecting...'}
-            </motion.p>
-          </motion.div>
-        )}
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.05 }}
+              >
+                <AiOrb state="idle" />
+              </motion.div>
+              <motion.h2
+                className="mt-8 font-serif text-3xl font-light tracking-tight text-white md:text-4xl"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 }}
+              >
+                {AGENT_NAME}
+              </motion.h2>
+              <motion.p
+                className="mt-2 max-w-md text-center text-sm leading-relaxed text-slate-400"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.15 }}
+              >
+                {IDLE_SUBTITLE}
+              </motion.p>
+              <motion.p
+                className="mt-3 max-w-sm text-center text-xs text-slate-500"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.2 }}
+              >
+                {TAGLINE}
+              </motion.p>
 
-        {/* ── STATE 3: CONNECTED ────────────────────────────────────────── */}
-        {isConnected && (
-          <motion.div
-            key="connected"
-            className="relative flex min-h-screen flex-col items-center justify-center px-4 pb-28 pt-8 sm:pt-12"
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            {/* Audio visualizer */}
-            <AudioVisualizer
-              audioLevel={audioLevel}
-              isActive={true}
-              agentStatus={agentStatus}
-            />
-
-            {/* Agent status label */}
-            <AnimatePresence mode="wait">
-              {agentStatus !== 'idle' && (
+              {error && (
                 <motion.p
-                  key={agentStatus}
-                  className="mt-6 font-mono text-lg text-gray-300"
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 4 }}
-                  transition={{ duration: 0.2 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="mt-4 max-w-sm text-center text-sm text-red-400"
                 >
-                  {STATUS_LABEL[agentStatus]}
+                  {error}
                 </motion.p>
               )}
-            </AnimatePresence>
 
-            {/* Call duration */}
-            <p className="mt-2 font-mono text-2xl tabular-nums text-white">
-              {formatDuration(callDuration)}
-            </p>
-          </motion.div>
-        )}
+              <motion.div
+                className="mt-10 flex flex-col items-center gap-4"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 }}
+              >
+                <motion.button
+                  onClick={connect}
+                  aria-label="Start call"
+                  className="group relative flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-teal-400 text-white shadow-lg shadow-emerald-500/30 transition-shadow hover:shadow-emerald-400/40"
+                  whileHover={{ scale: 1.06 }}
+                  whileTap={{ scale: 0.96 }}
+                >
+                  <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/30 opacity-0 group-hover:opacity-100" />
+                  <Phone className="h-8 w-8" />
+                </motion.button>
+                <span className="text-xs text-slate-500">Start call</span>
+              </motion.div>
+            </motion.div>
+          )}
 
-      </AnimatePresence>
+          {/* ── STATE 2: CONNECTING / DISCONNECTING ──────────────────────── */}
+          {isConnecting && (
+            <motion.div
+              key="connecting"
+              className="flex flex-col items-center"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <AiOrb state="connecting" />
+              <motion.p
+                className="mt-8 flex items-center gap-2 text-lg text-slate-300"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.2 }}
+              >
+                {connectionState === 'disconnecting'
+                  ? 'Ending call...'
+                  : 'Connecting...'}
+                {connectionState === 'connecting' && (
+                  <span className="inline-flex gap-1">
+                    <motion.span
+                      animate={{ opacity: [0.4, 1, 0.4] }}
+                      transition={{ duration: 0.6, repeat: Infinity }}
+                    >
+                      .
+                    </motion.span>
+                    <motion.span
+                      animate={{ opacity: [0.4, 1, 0.4] }}
+                      transition={{ duration: 0.6, repeat: Infinity, delay: 0.2 }}
+                    >
+                      .
+                    </motion.span>
+                    <motion.span
+                      animate={{ opacity: [0.4, 1, 0.4] }}
+                      transition={{ duration: 0.6, repeat: Infinity, delay: 0.4 }}
+                    >
+                      .
+                    </motion.span>
+                  </span>
+                )}
+              </motion.p>
+            </motion.div>
+          )}
 
-      {/* ── Overlays (only when connected) ───────────────────────────────── */}
+          {/* ── STATE 3: CONNECTED ────────────────────────────────────────── */}
+          {isConnected && (
+            <motion.div
+              key="connected"
+              className="flex flex-col items-center"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <AiOrb
+                state="connected"
+                agentStatus={agentStatus}
+                audioLevel={audioLevel}
+              />
+              <p className="mt-6 font-serif text-2xl font-light text-white">
+                {AGENT_NAME}
+              </p>
+              <p className="mt-1 font-mono text-lg tabular-nums text-slate-500">
+                {formatDuration(callDuration)}
+              </p>
+              <AnimatePresence mode="wait">
+                {agentStatus !== 'idle' && statusConfig.label && (
+                  <motion.p
+                    key={agentStatus}
+                    className="mt-2 flex items-center gap-2 text-slate-400"
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 4 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    {statusConfig.icon === Loader2 ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <statusConfig.icon className="h-4 w-4" />
+                    )}
+                    {AGENT_NAME} is {statusConfig.label.toLowerCase()}
+                  </motion.p>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+
+      {/* Footer: only in IDLE — company identity & CTA from knowledge base */}
+      {isIdle && (
+        <footer className="relative z-10 shrink-0 space-y-2 py-6 text-center">
+          <p className="text-xs text-slate-500">{FOOTER_LINE}</p>
+          <p className="text-xs text-slate-600">
+            {COMPANY_NAME} · {LOCATION}
+          </p>
+          <div className="flex items-center justify-center gap-4 text-xs">
+            <a
+              href={WEBSITE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-slate-500 underline decoration-slate-600 underline-offset-2 transition hover:text-slate-400"
+            >
+              metasoftic.com
+            </a>
+            <span className="text-slate-700">·</span>
+            <a
+              href={CALENDLY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-emerald-500/90 underline decoration-emerald-500/30 underline-offset-2 transition hover:text-emerald-400"
+            >
+              Book a free call
+            </a>
+          </div>
+        </footer>
+      )}
+
+      {/* Overlays when connected */}
       {isConnected && (
         <>
           <TranscriptPanel
             messages={transcript}
             isVisible={showTranscript}
+            agentName={AGENT_NAME}
           />
           <CallControls
             isMuted={isMuted}
@@ -274,6 +322,7 @@ export default function CallScreen() {
             onEndCall={disconnect}
             onToggleTranscript={() => setShowTranscript((v) => !v)}
             isTranscriptVisible={showTranscript}
+            hasUnreadMessages={hasUnreadMessages}
           />
         </>
       )}
