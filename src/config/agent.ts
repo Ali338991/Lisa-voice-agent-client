@@ -6,6 +6,9 @@
 export const COMPANY_NAME = 'Meta Softic';
 export const AGENT_NAME = 'Lisa';
 
+/** Optional: URL for the agent avatar/image shown inside the orb (e.g. logo or face). Leave empty to use the default icon. */
+export const AGENT_AVATAR_URL: string | undefined = undefined;
+
 /** Short tagline from knowledge base mission */
 export const TAGLINE =
   'Intelligent software that scales your operations and delivers exceptional customer experiences';

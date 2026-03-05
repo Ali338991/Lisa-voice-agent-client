@@ -9,6 +9,7 @@ import CallControls from '@/components/CallControls';
 import Particles from '@/components/Particles';
 import TranscriptPanel from '@/components/TranscriptPanel';
 import {
+  AGENT_AVATAR_URL,
   AGENT_NAME,
   CALENDLY_URL,
   COMPANY_NAME,
@@ -130,7 +131,7 @@ export default function CallScreen() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.05 }}
               >
-                <AiOrb state="idle" />
+                <AiOrb state="idle" imageUrl={AGENT_AVATAR_URL} />
               </motion.div>
               <motion.h2
                 className="mt-8 font-serif text-3xl font-light tracking-tight text-white md:text-4xl"
@@ -198,7 +199,7 @@ export default function CallScreen() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.3 }}
             >
-              <AiOrb state="connecting" />
+              <AiOrb state="connecting" imageUrl={AGENT_AVATAR_URL} />
               <motion.p
                 className="mt-8 flex items-center gap-2 text-lg text-slate-300"
                 initial={{ opacity: 0 }}
@@ -248,6 +249,7 @@ export default function CallScreen() {
                 state="connected"
                 agentStatus={agentStatus}
                 audioLevel={audioLevel}
+                imageUrl={AGENT_AVATAR_URL}
               />
               <p className="mt-6 font-serif text-2xl font-light text-white">
                 {AGENT_NAME}

@@ -57,7 +57,11 @@ export interface UseVoiceAgentReturn {
 // Constants
 // ---------------------------------------------------------------------------
 
-const TOKEN_ENDPOINT = 'http://localhost:8080/api/token';
+/** API base URL from env (e.g. https://api.example.com), fallback to localhost for dev. */
+const API_BASE =
+  (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_API_URL) ||
+  'http://localhost:8080';
+const TOKEN_ENDPOINT = `${API_BASE.replace(/\/$/, '')}/api/token`;
 
 /** How often (ms) to sample the local mic's audio level for the visualizer. */
 const AUDIO_LEVEL_POLL_MS = 80;

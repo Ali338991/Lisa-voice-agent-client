@@ -27,7 +27,10 @@ export default function Particles({ speed = 1 }: { speed?: number }) {
             top: `${p.y}%`,
             width: p.size,
             height: p.size,
-            animation: `particle-float ${p.duration / speed}s ease-in-out infinite`,
+            animationName: 'particle-float',
+            animationDuration: `${p.duration / speed}s`,
+            animationTimingFunction: 'ease-in-out',
+            animationIterationCount: 'infinite',
             animationDelay: `${p.delay}s`,
           }}
         />
